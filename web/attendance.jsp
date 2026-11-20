@@ -523,10 +523,20 @@
                             </div>
                         </div>
                     </div>
+                    <%
+                        Object chamCongFlash = session.getAttribute("chamCongFlash");
+                        if (chamCongFlash != null) {
+                            session.removeAttribute("chamCongFlash");
+                            String flashJs = chamCongFlash.toString().replace("\\", "\\\\").replace("'", "\\'")
+                                    .replace("<", "\\u003c").replace("\r", "").replace("\n", " ");
+                    %>
+                    <script>window.addEventListener('load', function () { alert('<%= flashJs %>'); });</script>
+                    <% } %>
                     <!-- Modal thêm chấm công -->
                     <div class="modal fade" id="modalAddAttendance" tabindex="-1">
                         <div class="modal-dialog">
-                            <form class="modal-content" action="./dsChamCong" method="post">
+                            <form class="modal-content" action="./dsChamCong" method="post"
+                                  onsubmit="if (this.dataset.sent) return false; this.dataset.sent = '1'; var b = this.querySelector('button[type=submit]'); if (b) { b.disabled = true; b.textContent = 'Đang lưu...'; }">
                                 <input type="hidden" name="action" value="add">
                                 <!-- Giữ trạng thái lọc/tìm kiếm hiện tại sau khi lưu -->
                                 <input type="hidden" name="keyword" value="<%= keywordDaChon.replace("&", "&amp;").replace("\"", "&quot;").replace("<", "&lt;") %>">
@@ -540,9 +550,11 @@
                                     <div class="mb-3">
                                         <label class="form-label">Chọn nhân viên</label>
                                         <select class="form-select" name="employeeId" required>
-                                            <% for (Map<String, Object> nv : danhSachChamCong) { %>
+                                            <% { java.util.Set<Object> nvDaLiet = new java.util.HashSet<>();
+                                               for (Map<String, Object> nv : danhSachChamCong) {
+                                                   if (!nvDaLiet.add(nv.get("nhan_vien_id"))) continue; %>
                                             <option value="<%= nv.get("nhan_vien_id") %>"><%= nv.get("ho_ten") %></option>
-                                            <% } %>
+                                            <% } } %>
                                         </select>
                                     </div>
                                     <div class="mb-3">
@@ -599,9 +611,11 @@
                                         <label class="form-label">Nhân viên</label>
                                         <select class="form-select" name="employeeId" required>
                                             <option value="all">Tất cả nhân viên</option>
-                                            <% for (Map<String, Object> nv : danhSachChamCong) { %>
+                                            <% { java.util.Set<Object> nvDaLiet = new java.util.HashSet<>();
+                                               for (Map<String, Object> nv : danhSachChamCong) {
+                                                   if (!nvDaLiet.add(nv.get("nhan_vien_id"))) continue; %>
                                             <option value="<%= nv.get("nhan_vien_id") %>"><%= nv.get("ho_ten") %></option>
-                                            <% } %>
+                                            <% } } %>
                                         </select>
                                     </div>
                                 </div>

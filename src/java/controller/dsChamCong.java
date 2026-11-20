@@ -173,14 +173,14 @@ public class dsChamCong extends HttpServlet {
             KNCSDL kn = new KNCSDL();
             boolean updated = kn.capNhatChamCong(id, checkIn, checkOut);
 
-            if (updated) {
-                resp.sendRedirect(buildRedirectUrl(req));
-            } else {
-                resp.getWriter().println("<h3 style='color:red'>❌ Không thể cập nhật chấm công</h3>");
+            if (!updated) {
+                req.getSession().setAttribute("chamCongFlash", "Không thể cập nhật chấm công.");
             }
+            resp.sendRedirect(buildRedirectUrl(req));
         } catch (Exception e) {
             e.printStackTrace();
-            resp.getWriter().println("<h3 style='color:red'>❌ Lỗi khi cập nhật: " + e.getMessage() + "</h3>");
+            req.getSession().setAttribute("chamCongFlash", "Lỗi khi cập nhật: " + e.getMessage());
+            resp.sendRedirect(buildRedirectUrl(req));
         }
     }
 
@@ -197,15 +197,23 @@ public class dsChamCong extends HttpServlet {
 
             boolean success = kn.themChamCong(nhanVienId, ngay, checkIn, checkOut, trangThai);
 
-            if (success) {
-                resp.sendRedirect(buildRedirectUrl(req)); // load lại danh sách, giữ trạng thái lọc
-            } else {
-                resp.getWriter().println("<h3 style='color:red'>❌ Không thể thêm chấm công (đã tồn tại?)</h3>");
+            if (!success) {
+                String ngayHienThi = ngay;
+                try {
+                    ngayHienThi = new java.text.SimpleDateFormat("dd/MM/yyyy")
+                            .format(new java.text.SimpleDateFormat("yyyy-MM-dd").parse(ngay));
+                } catch (Exception ignore) {
+                }
+                req.getSession().setAttribute("chamCongFlash",
+                        "Nhân viên này đã có chấm công ngày " + ngayHienThi
+                        + ". Nếu cần thay đổi giờ, hãy dùng nút Sửa trên dòng chấm công đó.");
             }
+            resp.sendRedirect(buildRedirectUrl(req)); // load lại danh sách, giữ trạng thái lọc
 
         } catch (Exception e) {
             e.printStackTrace();
-            resp.getWriter().println("<h3 style='color:red'>❌ Lỗi thêm chấm công: " + e.getMessage() + "</h3>");
+            req.getSession().setAttribute("chamCongFlash", "Lỗi thêm chấm công: " + e.getMessage());
+            resp.sendRedirect(buildRedirectUrl(req));
         }
     }
 
