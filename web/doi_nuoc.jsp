@@ -21,6 +21,7 @@
     if (denLuot == null) denLuot = new ArrayList<>();
     int maxLan = maxLanObj == null ? 0 : maxLanObj;
     boolean laQuanTri = laQuanTriObj != null && laQuanTriObj;
+    boolean laAdmin = Boolean.TRUE.equals(request.getAttribute("laAdmin"));
     int soCot = Math.max(maxLan, 1);
 
     String vaiTro = (String) session.getAttribute("vaiTro");
@@ -207,6 +208,13 @@
                         <div class="tab-content">
                             <!-- Tab bảng -->
                             <div class="tab-pane fade show active" id="pane-bang" role="tabpanel">
+                                <% if (laAdmin) { %>
+                                <div class="mb-3">
+                                    <button type="button" class="btn btn-success btn-sm" id="btnThemNguoi">
+                                        <i class="fa-solid fa-user-plus me-1"></i>Thêm người vào danh sách
+                                    </button>
+                                </div>
+                                <% } %>
                                 <div class="table-responsive">
                                     <table class="table table-bordered table-hover water-table align-middle mb-0">
                                         <thead class="table-light">
@@ -255,6 +263,16 @@
                                                             title="Ghi nhận đã đổi nước cho người này">
                                                         <i class="fa-solid fa-plus"></i>
                                                     </button>
+                                                    <% if (laAdmin) { %>
+                                                    <button type="button" class="btn btn-sm btn-outline-secondary btn-sua-nguoi"
+                                                            data-id="<%= p.get("id") %>" data-ten="<%= esc(ten) %>" title="Sửa tên">
+                                                        <i class="fa-solid fa-pen"></i>
+                                                    </button>
+                                                    <button type="button" class="btn btn-sm btn-outline-danger btn-xoa-nguoi"
+                                                            data-id="<%= p.get("id") %>" data-ten="<%= esc(ten) %>" title="Xóa khỏi danh sách">
+                                                        <i class="fa-solid fa-user-minus"></i>
+                                                    </button>
+                                                    <% } %>
                                                 </td>
                                                 <% } %>
                                             </tr>
@@ -363,6 +381,45 @@
                 $('.btn-tick-ho').on('click', function () {
                     var b = $(this);
                     xacNhanTick(b, {action: 'tick', nguoiId: b.data('id')}, 'Ghi nhận 1 lần đổi nước cho ' + b.data('ten') + '.');
+                });
+                function hoiTen(title, giaTri) {
+                    return Swal.fire({
+                        title: title,
+                        input: 'text',
+                        inputValue: giaTri || '',
+                        inputPlaceholder: 'Họ và tên',
+                        showCancelButton: true,
+                        confirmButtonText: 'Lưu',
+                        cancelButtonText: 'Hủy',
+                        inputValidator: function (v) {
+                            if (!v || !v.trim()) return 'Vui lòng nhập họ tên';
+                        }
+                    });
+                }
+                $('#btnThemNguoi').on('click', function () {
+                    hoiTen('Thêm người vào danh sách đổi nước').then(function (res) {
+                        if (res.isConfirmed) post({action: 'themNguoi', hoTen: res.value});
+                    });
+                });
+                $('.btn-sua-nguoi').on('click', function () {
+                    var b = $(this);
+                    hoiTen('Sửa tên', b.data('ten')).then(function (res) {
+                        if (res.isConfirmed) post({action: 'suaNguoi', nguoiId: b.data('id'), hoTen: res.value});
+                    });
+                });
+                $('.btn-xoa-nguoi').on('click', function () {
+                    var b = $(this);
+                    Swal.fire({
+                        title: 'Xóa ' + b.data('ten') + ' khỏi danh sách?',
+                        text: 'Toàn bộ lịch sử đổi nước của người này cũng bị xóa. Không thể khôi phục.',
+                        icon: 'warning',
+                        showCancelButton: true,
+                        confirmButtonColor: '#dc2626',
+                        confirmButtonText: 'Xóa',
+                        cancelButtonText: 'Hủy'
+                    }).then(function (res) {
+                        if (res.isConfirmed) post({action: 'xoaNguoi', nguoiId: b.data('id')});
+                    });
                 });
                 $('.btn-huy').on('click', function () {
                     var b = $(this);

@@ -133,7 +133,8 @@ public class doiNuoc extends HttpServlet {
             }
 
             // Đề xuất: ít lần nhất; bằng nhau thì người đổi lâu nhất (hoặc chưa có mốc giờ) lên trước, rồi theo STT
-            List<Map<String, Object>> thuTuDeXuat = new ArrayList<>(nguoi);
+            // Bảng cũng hiển thị theo đúng thứ tự này: số lần đổi ít nhất → nhiều nhất
+            List<Map<String, Object>> thuTuDeXuat = nguoi;
             thuTuDeXuat.sort((a, b) -> {
                 int c = Integer.compare((Integer) a.get("soLan"), (Integer) b.get("soLan"));
                 if (c != 0) {
@@ -161,6 +162,7 @@ public class doiNuoc extends HttpServlet {
             request.setAttribute("maxLan", maxLan);
             request.setAttribute("myNguoiId", myNguoiId);
             request.setAttribute("laQuanTri", laQuanTri);
+            request.setAttribute("laAdmin", "Admin".equalsIgnoreCase((String) session.getAttribute("vaiTro")));
             request.getRequestDispatcher("doi_nuoc.jsp").forward(request, response);
         } catch (ClassNotFoundException | SQLException ex) {
             log("doiNuoc GET lỗi", ex);
@@ -262,6 +264,52 @@ public class doiNuoc extends HttpServlet {
                     ps.executeUpdate();
                 }
                 json(response, true, "Đã xóa lần đổi nước");
+            } else if ("themNguoi".equals(action) || "suaNguoi".equals(action) || "xoaNguoi".equals(action)) {
+                // Chỉ Admin được sửa danh sách người tham gia đổi nước
+                if (!"Admin".equalsIgnoreCase((String) session.getAttribute("vaiTro"))) {
+                    json(response, false, "Chỉ Admin được chỉnh sửa danh sách đổi nước");
+                    return;
+                }
+                if ("xoaNguoi".equals(action)) {
+                    int id = Integer.parseInt(request.getParameter("nguoiId"));
+                    try (PreparedStatement ps = cn.prepareStatement("DELETE FROM doi_nuoc_nguoi WHERE id = ?")) {
+                        ps.setInt(1, id);
+                        json(response, ps.executeUpdate() > 0, "Đã xóa khỏi danh sách đổi nước");
+                    }
+                    return;
+                }
+                String ten = request.getParameter("hoTen");
+                ten = ten == null ? "" : ten.trim().replaceAll("\\s+", " ");
+                if (ten.isEmpty() || ten.length() > 100) {
+                    json(response, false, "Họ tên không được để trống và tối đa 100 ký tự");
+                    return;
+                }
+                int suaId = "suaNguoi".equals(action) ? Integer.parseInt(request.getParameter("nguoiId")) : -1;
+                String key = chuanHoaTen(ten);
+                try (Statement st = cn.createStatement();
+                        ResultSet rs = st.executeQuery("SELECT id, ho_ten FROM doi_nuoc_nguoi")) {
+                    while (rs.next()) {
+                        if (rs.getInt("id") != suaId && key.equals(chuanHoaTen(rs.getString("ho_ten")))) {
+                            json(response, false, "Người này đã có trong danh sách");
+                            return;
+                        }
+                    }
+                }
+                if (suaId > 0) {
+                    try (PreparedStatement ps = cn.prepareStatement("UPDATE doi_nuoc_nguoi SET ho_ten = ? WHERE id = ?")) {
+                        ps.setString(1, ten);
+                        ps.setInt(2, suaId);
+                        ps.executeUpdate();
+                    }
+                    json(response, true, "Đã cập nhật tên");
+                } else {
+                    try (PreparedStatement ps = cn.prepareStatement(
+                            "INSERT INTO doi_nuoc_nguoi (ho_ten, thu_tu) SELECT ?, COALESCE(MAX(thu_tu), 0) + 1 FROM doi_nuoc_nguoi")) {
+                        ps.setString(1, ten);
+                        ps.executeUpdate();
+                    }
+                    json(response, true, "Đã thêm vào danh sách đổi nước");
+                }
             } else {
                 json(response, false, "Yêu cầu không hợp lệ");
             }
