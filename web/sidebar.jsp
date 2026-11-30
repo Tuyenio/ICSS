@@ -483,6 +483,8 @@
 
         <li><a href="dsTailieu" class="<%= currentPath.equals("documents.jsp") ? "active" : "" %>">
                 <i class="fa-solid fa-folder-open"></i><span>Thư viện tài liệu</span></a></li>
+        <li><a href="doiNuoc" class="<%= currentPath.equals("doi_nuoc.jsp") ? "active" : "" %>">
+                <i class="fa-solid fa-droplet"></i><span>Đổi nước</span></a></li>
         <div class="sidebar-toggle-btn">
             <i class="fa-solid fa-chevron-right"></i>
         </div>

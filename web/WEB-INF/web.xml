@@ -128,6 +128,10 @@
         <servlet-class>controller.userChamCong</servlet-class>
     </servlet>
     <servlet>
+        <servlet-name>doiNuoc</servlet-name>
+        <servlet-class>controller.doiNuoc</servlet-class>
+    </servlet>
+    <servlet>
         <servlet-name>userLuong</servlet-name>
         <servlet-class>controller.userLuong</servlet-class>
     </servlet>
@@ -378,6 +382,10 @@
     <servlet-mapping>
         <servlet-name>userChamCong</servlet-name>
         <url-pattern>/userChamCong</url-pattern>
+    </servlet-mapping>
+    <servlet-mapping>
+        <servlet-name>doiNuoc</servlet-name>
+        <url-pattern>/doiNuoc</url-pattern>
     </servlet-mapping>
     <servlet-mapping>
         <servlet-name>userLuong</servlet-name>
