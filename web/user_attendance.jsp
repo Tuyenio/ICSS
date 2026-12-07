@@ -375,20 +375,20 @@
                 color: #6c757d;
             }
 
-            /* Report button styles */
-            .btn-report {
-                background-color: #198754;
-                border-color: #198754;
-                color: #fff;
-                padding: 4px 8px;
-                font-size: 12px;
-                border-radius: 4px;
-            }
 
-            .btn-report:hover {
-                background-color: #157347;
-                border-color: #146c43;
-                color: #fff;
+            /* ===== Bảng chấm công: giữ dạng bảng trên mobile, gọn để vừa màn hình ===== */
+            .att-table th { white-space: nowrap; }
+            .att-table td { white-space: nowrap; }
+            @media (max-width: 768px) {
+                .att-table { font-size: 0.8rem; margin-bottom: 0; }
+                .att-table th, .att-table td { padding: 8px 6px !important; vertical-align: middle; }
+                .att-table th { font-size: 0.72rem; text-transform: uppercase; letter-spacing: .02em; color: #475569; }
+                .att-table td:first-child { font-weight: 600; }
+                .att-table .badge { font-size: 0.68rem !important; padding: 3px 7px !important; white-space: nowrap; }
+            }
+            @media (max-width: 400px) {
+                .att-table { font-size: 0.75rem; }
+                .att-table th, .att-table td { padding: 7px 4px !important; }
             }
         </style>
         <script>
@@ -513,7 +513,7 @@
                 </div>
 
                 <div class="table-responsive">
-                    <table data-mobile-cards data-mobile-title="1" class="table table-bordered align-middle table-hover">
+                    <table class="table table-bordered align-middle table-hover att-table">
                         <thead class="table-light">
                             <tr>
                                 <th>Ngày</th>
@@ -521,7 +521,6 @@
                                 <th>Check-out</th>
                                 <th>Số giờ</th>
                                 <th>Trạng thái</th>
-                                <th>Báo cáo</th>
                             </tr>
                         </thead>
                         <tbody id="attendanceTableBody">
@@ -551,77 +550,17 @@
                                     %>
                                     <span class="badge <%=badgeClass%>"><%=displayStatus%></span>
                                 </td>
-                                <td class="text-center">
-                                    <%
-                                        Integer attendanceId = (Integer) record.get("id");
-                                        String baoCao = (String) record.get("bao_cao");
-                                        if (attendanceId != null && attendanceId > 0) {
-                                        if (baoCao != null && !baoCao.trim().isEmpty()) {
-                                    %>
-                                        <button type="button" class="btn btn-sm btn-success" disabled title="Đã gửi báo cáo">
-                                            <i class="fas fa-check me-1"></i> Đã gửi
-                                        </button>
-                                    <% } else { %>
-                                        <button type="button" class="btn btn-sm btn-primary btn-report" 
-                                                data-attendance-id="<%= attendanceId %>" 
-                                                data-bs-toggle="modal" 
-                                                data-bs-target="#modalSendReport"
-                                                title="Gửi báo cáo">
-                                            <i class="fas fa-paper-plane me-1"></i> Gửi báo cáo
-                                        </button>
-                                    <% } %>
-                                    <% } %>
-                                </td>
                             </tr>
                             <% } %>
                             <% } else { %>
                             <tr>
-                                <td colspan="6" class="text-center text-muted">
+                                <td colspan="5" class="text-center text-muted">
                                     <i class="fa-solid fa-inbox"></i> Chưa có dữ liệu chấm công tháng này
                                 </td>
                             </tr>
                             <% } %>
                         </tbody>
                     </table>
-                </div>
-            </div>
-        </div>
-
-        <!-- Modal Gửi Báo cáo -->
-        <div class="modal fade" id="modalSendReport" tabindex="-1" aria-labelledby="modalSendReportLabel" aria-hidden="true">
-            <div class="modal-dialog modal-dialog-centered">
-                <div class="modal-content">
-                    <div class="modal-header border-0 pb-0">
-                        <h5 class="modal-title fw-bold text-dark" id="modalSendReportLabel">
-                            <i class="fas fa-paper-plane me-2 text-primary" aria-hidden="true"></i>Gửi báo cáo
-                        </h5>
-                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-                    </div>
-                    <form id="formSendReport">
-                        <div class="modal-body pt-2">
-                            <input type="hidden" id="reportAttendanceId" name="attendanceId">
-                            <div class="mb-4">
-                                <label for="reportContent" class="form-label text-secondary fw-medium">
-                                    Nội dung báo cáo
-                                </label>
-                                <textarea class="form-control border-1" id="reportContent" name="reportContent" 
-                                          rows="6" placeholder="Nhập nội dung báo cáo của bạn..." required
-                                          style="resize: none; border-color: #dee2e6;"></textarea>
-                                <div class="form-text text-muted">
-                                    <i class="fas fa-info-circle me-1"></i>
-                                    Mô tả chi tiết tình huống hoặc lý do cần báo cáo
-                                </div>
-                            </div>
-                        </div>
-                        <div class="modal-footer border-0 pt-0">
-                            <button type="button" class="btn btn-light px-4" data-bs-dismiss="modal">
-                                Đóng
-                            </button>
-                            <button type="submit" class="btn btn-primary px-4" id="btnSubmitReport">
-                                Gửi báo cáo
-                            </button>
-                        </div>
-                    </form>
                 </div>
             </div>
         </div>
