@@ -60,33 +60,15 @@ public class AuthFilter implements Filter {
         String uri = req.getRequestURI();
         HttpSession session = req.getSession(false);
 
-        if (uri.startsWith(req.getContextPath() + "/api/")) {
-            if (session == null || session.getAttribute("vaiTro") == null) {
-                restoreSessionFromCookie(req, res);
-            }
-            chain.doFilter(request, response);
-            return;
-        }
+        // 🔒 KHÔNG dùng getRequestURI() để quyết định bỏ qua đăng nhập / phân quyền:
+        // URI thô còn nguyên path parameter (";...") và chưa chuẩn hoá, trong khi Tomcat
+        // định tuyến servlet theo đường dẫn ĐÃ bỏ ";..." → "/dsChamCong;.css" từng được coi
+        // là file tĩnh nhưng lại chạy servlet dsChamCong mà không cần đăng nhập.
+        // path = đường dẫn Tomcat thực sự dùng để chọn servlet (đã decode, chuẩn hoá, bỏ ";...").
+        String path = getRoutedPath(req);
 
-        // Mở lại trang đăng nhập khi cookie còn hợp lệ → vào thẳng hệ thống
-        if (uri.endsWith("login.jsp") && "GET".equalsIgnoreCase(req.getMethod())
-                && (session == null || session.getAttribute("vaiTro") == null)
-                && restoreSessionFromCookie(req, res)) {
-            res.sendRedirect(req.getContextPath() + "/");
-            return;
-        }
-
-        // ✅ Bỏ qua kiểm tra login, file tĩnh
-        boolean isLoginPage = uri.endsWith("login.jsp") || uri.contains("/Dangnhap") || uri.contains("/LoginServlet")|| uri.contains("/home");
-        boolean isResource = uri.contains("/assets/") || uri.contains("/css/") || uri.contains("/js/") || uri.contains("/images/");
-        boolean isStatic = uri.matches(".*(\\.css|\\.js|\\.png|\\.jpg|\\.jpeg|\\.gif|\\.ico|\\.json|\\.webmanifest|\\.svg|\\.mp4|\\.woff2?)$");
-
-        if (isLoginPage || isResource || isStatic) {
-            chain.doFilter(request, response);
-            return;
-        }
-
-        // 🟡 Nếu truy cập root (ví dụ /ICSS/ không có gì sau)
+        // 🟡 Nếu truy cập root (ví dụ /ICSS/ không có gì sau) — xử lý trước tiên vì Tomcat
+        // có thể ánh xạ "/" sang welcome file login.jsp. Nhánh này chỉ redirect, không cho qua.
         if (uri.equals(req.getContextPath() + "/") || uri.equals(req.getContextPath())) {
             if (session == null || session.getAttribute("vaiTro") == null) {
                 // ❌ Kiểm tra cookies trước khi redirect login
@@ -114,7 +96,28 @@ public class AuthFilter implements Filter {
             }
         }
 
-        // ✅ Nếu chưa đăng nhập
+        // Mở lại trang đăng nhập khi cookie còn hợp lệ → vào thẳng hệ thống
+        if (path.equals("/login.jsp") && "GET".equalsIgnoreCase(req.getMethod())
+                && (session == null || session.getAttribute("vaiTro") == null)
+                && restoreSessionFromCookie(req, res)) {
+            res.sendRedirect(req.getContextPath() + "/");
+            return;
+        }
+
+        // ✅ Bỏ qua kiểm tra login: chỉ trang đăng nhập (so khớp CHÍNH XÁC) và file tĩnh
+        // do servlet "default" của Tomcat phục vụ (không bao giờ là servlet/JSP).
+        boolean isLoginPage = path.equals("/login.jsp") || path.equals("/Dangnhap")
+                || path.equals("/LoginServlet") || path.equals("/home");
+        boolean servedByDefaultServlet = isDefaultServlet(req);
+        boolean isResource = path.contains("/assets/") || path.contains("/css/") || path.contains("/js/") || path.contains("/images/");
+        boolean isStatic = path.matches(".*(\\.css|\\.js|\\.png|\\.jpg|\\.jpeg|\\.gif|\\.ico|\\.json|\\.webmanifest|\\.svg|\\.mp4|\\.woff2?)$");
+
+        if (isLoginPage || (servedByDefaultServlet && (isResource || isStatic))) {
+            chain.doFilter(request, response);
+            return;
+        }
+
+        // ✅ Nếu chưa đăng nhập (kể cả /api/* — trước đây /api/* được cho qua không cần đăng nhập)
         if (session == null || session.getAttribute("vaiTro") == null) {
             // 🔄 Kiểm tra cookies để phục hồi session
             if (!restoreSessionFromCookie(req, res)) {
@@ -134,17 +137,40 @@ public class AuthFilter implements Filter {
         String role = ((String) session.getAttribute("vaiTro")).toLowerCase();
 
         // ✅ Nếu là nhân viên, chặn truy cập vào các trang admin
-        String cleanUri = uri.split("\\?")[0]; // Bỏ query string
-
+        // (so trên path đã chuẩn hoá → "/dsChamCong;x" không còn lọt qua endsWith)
         if (!"admin".equalsIgnoreCase(role) && !"quản lý".equalsIgnoreCase(role)) {
             for (String page : ADMIN_PAGES) {
-                if (cleanUri.endsWith(page) || cleanUri.equals(req.getContextPath() + page)) {
+                if (path.endsWith(page)) {
                     res.sendRedirect(req.getContextPath() + "/404.jsp");
                     return;
                 }
             }
         }
         chain.doFilter(request, response);
+    }
+
+    /**
+     * Đường dẫn (tương đối với context) mà Tomcat dùng để chọn servlet:
+     * servletPath + pathInfo — đã URL-decode, đã chuẩn hoá "..", "//" và đã bỏ ";param".
+     */
+    private static String getRoutedPath(HttpServletRequest req) {
+        String servletPath = req.getServletPath();
+        String pathInfo = req.getPathInfo();
+        String p = (servletPath == null ? "" : servletPath) + (pathInfo == null ? "" : pathInfo);
+        return p.isEmpty() ? "/" : p;
+    }
+
+    /**
+     * true nếu request được servlet "default" (phục vụ file tĩnh) xử lý —
+     * khi đó không có servlet/JSP nào chạy, nên mới được phép bỏ qua đăng nhập.
+     */
+    private static boolean isDefaultServlet(HttpServletRequest req) {
+        try {
+            HttpServletMapping mapping = req.getHttpServletMapping();
+            return mapping != null && mapping.getMappingMatch() == MappingMatch.DEFAULT;
+        } catch (Exception e) {
+            return false;
+        }
     }
 
     /**

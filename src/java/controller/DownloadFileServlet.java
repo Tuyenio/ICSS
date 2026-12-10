@@ -38,15 +38,34 @@ public class DownloadFileServlet extends HttpServlet {
         // Decode UTF-8 tên file từ URL
         String fileName = URLDecoder.decode(rawFileName, "UTF-8");
 
-        // Lấy thư mục upload đúng theo môi trường
-        String uploadDir = getUploadDir();
+        // 🔒 Chống path traversal (vd file=../../../../etc/passwd):
+        // Upload luôn lưu phẳng trong thư mục upload, nên chỉ lấy phần tên file cuối cùng.
+        // Giá trị cũ trong DB dạng "D:/uploads/abc.docx" hay "uploads\abc.docx" vẫn tải được.
+        String baseName = fileName.substring(Math.max(fileName.lastIndexOf('/'), fileName.lastIndexOf('\\')) + 1).trim();
+        if (baseName.isEmpty() || baseName.equals(".") || baseName.equals("..") || baseName.indexOf('\0') >= 0) {
+            resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+            resp.setContentType("text/plain;charset=UTF-8");
+            resp.getWriter().println("❌ Tên file không hợp lệ.");
+            return;
+        }
 
-        // Tạo file object
-        File file = new File(uploadDir, fileName);
+        // Lấy thư mục upload đúng theo môi trường
+        File uploadDir = new File(getUploadDir()).getCanonicalFile();
+        File file = new File(uploadDir, baseName).getCanonicalFile();
+
+        // Lớp bảo vệ thứ 2: file thực sự phải nằm ngay trong thư mục upload (chặn cả symlink ra ngoài)
+        if (!uploadDir.equals(file.getParentFile())) {
+            resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+            resp.setContentType("text/plain;charset=UTF-8");
+            resp.getWriter().println("❌ Tên file không hợp lệ.");
+            return;
+        }
 
         if (!file.exists() || !file.isFile()) {
+            resp.setStatus(HttpServletResponse.SC_NOT_FOUND);
             resp.setContentType("text/plain;charset=UTF-8");
-            resp.getWriter().println("❌ File không tồn tại: " + file.getAbsolutePath());
+            // Không lộ đường dẫn tuyệt đối trên server
+            resp.getWriter().println("❌ File không tồn tại: " + baseName);
             return;
         }
 
