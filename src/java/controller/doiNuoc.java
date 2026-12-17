@@ -33,8 +33,6 @@ public class doiNuoc extends HttpServlet {
 
     private static final ZoneId VN = ZoneId.of("Asia/Ho_Chi_Minh");
     private static final DateTimeFormatter FMT = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
-    /** Chặn bấm trùng: cùng 1 người không ghi nhận 2 lần trong khoảng này (phút). */
-    private static final int CHONG_TRUNG_PHUT = 5;
 
     /** Danh sách ban đầu (theo file "Đổi bình nước Tầng 2"): {tên, số lần đã đổi}. */
     private static final Object[][] DU_LIEU_BAN_DAU = {
@@ -211,22 +209,7 @@ public class doiNuoc extends HttpServlet {
                     json(response, false, "Không tìm thấy người này trong danh sách");
                     return;
                 }
-                // Chặn bấm trùng
                 LocalDateTime now = LocalDateTime.now(VN);
-                try (PreparedStatement ps = cn.prepareStatement(
-                        "SELECT MAX(thoi_gian) FROM doi_nuoc_lich_su WHERE nguoi_id = ?")) {
-                    ps.setInt(1, nguoiId);
-                    try (ResultSet rs = ps.executeQuery()) {
-                        if (rs.next()) {
-                            LocalDateTime last = rs.getObject(1, LocalDateTime.class);
-                            if (last != null && last.plusMinutes(CHONG_TRUNG_PHUT).isAfter(now)) {
-                                json(response, false, "Đã ghi nhận lần đổi nước lúc " + last.format(FMT)
-                                        + ", không thể ghi nhận trùng trong " + CHONG_TRUNG_PHUT + " phút");
-                                return;
-                            }
-                        }
-                    }
-                }
                 try (PreparedStatement ps = cn.prepareStatement(
                         "INSERT INTO doi_nuoc_lich_su (nguoi_id, thoi_gian, nguoi_ghi) VALUES (?, ?, ?)")) {
                     ps.setInt(1, nguoiId);
